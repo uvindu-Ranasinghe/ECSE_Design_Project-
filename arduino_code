@@ -1,0 +1,92 @@
+#include <AccelStepper.h>
+
+// --- MOTOR PINS ---
+#define P1_IN1 2
+#define P1_IN3 3
+#define P1_IN2 4
+#define P1_IN4 5
+
+#define P2_IN1 6
+#define P2_IN3 7
+#define P2_IN2 8
+#define P2_IN4 9
+
+// --- BUTTON PINS ---
+#define BTN_GREEN 10 
+#define BTN_RED 11   
+
+AccelStepper motor1(AccelStepper::HALF4WIRE, P1_IN1, P1_IN3, P1_IN2, P1_IN4);
+AccelStepper motor2(AccelStepper::HALF4WIRE, P2_IN1, P2_IN3, P2_IN2, P2_IN4);
+
+const float MAX_MOTOR_SPEED = 700.0; 
+
+int gameState = 0; 
+int p1SpeedPct = 0;
+int p2SpeedPct = 0;
+
+bool lastGreenState = HIGH;
+bool lastRedState = HIGH;
+
+void setup() {
+  Serial.begin(115200);
+  
+  pinMode(BTN_GREEN, INPUT_PULLUP);
+  pinMode(BTN_RED, INPUT_PULLUP);
+
+  motor1.setMaxSpeed(MAX_MOTOR_SPEED);
+  motor1.setAcceleration(300.0); 
+  motor2.setMaxSpeed(MAX_MOTOR_SPEED);
+  motor2.setAcceleration(300.0); 
+}
+
+void loop() {
+  // READ SERIAL COMMANDS FROM PYTHON
+  if (Serial.available() > 0) {
+    if (Serial.read() == '<') {
+      gameState = Serial.parseInt();
+      p1SpeedPct = Serial.parseInt();
+      p2SpeedPct = Serial.parseInt(); 
+      while(Serial.read() != '>') { delay(1); }
+    }
+  }
+
+  // MOTOR CONTROL
+  if (gameState == 2) { 
+    // RACING STATE
+    motor1.enableOutputs();
+    motor2.enableOutputs();
+    
+    float m1Speed = abs((p1SpeedPct / 100.0) * MAX_MOTOR_SPEED);
+    float m2Speed = abs((p2SpeedPct / 100.0) * MAX_MOTOR_SPEED);
+    
+    motor1.setSpeed(m1Speed);
+    motor2.setSpeed(m2Speed);
+    motor1.runSpeed();
+    motor2.runSpeed();
+  } 
+  else {
+    // IDLE / STOPPED
+    motor1.setSpeed(0);
+    motor2.setSpeed(0);
+    motor1.disableOutputs(); 
+    motor2.disableOutputs(); 
+  }
+
+  // READ BUTTONS
+  bool currentGreen = digitalRead(BTN_GREEN);
+  bool currentRed = digitalRead(BTN_RED);
+
+  if (currentGreen != lastGreenState) {
+    delay(30); 
+    if (currentGreen == LOW) Serial.println("G_DN");
+    else Serial.println("G_UP");
+    lastGreenState = currentGreen;
+  }
+
+  if (currentRed != lastRedState) {
+    delay(30); 
+    if (currentRed == LOW) Serial.println("R_DN");
+    else Serial.println("R_UP");
+    lastRedState = currentRed;
+  }
+}
